@@ -111,7 +111,7 @@ contract AgentSpendingVaultTest is Test {
         vm.stopPrank();
     }
 
-    function testFailedPaymentDoesNotConsumeRequestId() public {
+    function testRejectedPaymentDoesNotConsumeRequestId() public {
         // The owner can withdraw funds, but cannot let the agent spend more
         // than the actual token balance, even with remaining grant budget.
         vault.withdrawUnused(90 ether);
@@ -144,4 +144,86 @@ contract AgentSpendingVaultTest is Test {
         vm.expectRevert(AgentSpendingVault.MerchantNotApproved.selector);
         vault.payMerchant(merchantA, 5 ether, bytes32("new-grant-1"));
     }
+
+function testCompleteShoppingWorkflow() public {
+
+    // Owner has funded 100 tokens and granted permission
+    // in setUp(), with a 30-token per-purchase limit.
+
+    emit log_string("STEP 1: Owner authorizes the agent");
+    emit log_named_uint(
+        "Initial vault balance",
+        vault.getVaultBalance() / 1 ether
+    );
+
+    // Agent makes a valid purchase.
+    emit log_string("STEP 2: Agent purchases groceries");
+
+    vm.prank(agent);
+    vault.payMerchant(
+        merchantA,
+        25 ether,
+        bytes32("order-1")
+    );
+
+    assertEq(token.balanceOf(merchantA), 25 ether);
+    assertEq(vault.getCurrentGrant().remainingBudget, 75 ether);
+
+    emit log_named_uint(
+        "Merchant received",
+        token.balanceOf(merchantA) / 1 ether
+    );
+
+    emit log_named_uint(
+        "Remaining budget",
+        vault.getCurrentGrant().remainingBudget / 1 ether
+    );
+
+    // Agent attempts to exceed the transaction limit.
+    emit log_string("STEP 3: Agent attempts 40-token payment");
+
+    vm.expectRevert(
+        AgentSpendingVault.PaymentLimitExceeded.selector
+    );
+    vm.prank(agent);
+    vault.payMerchant(
+        merchantA,
+        40 ether,
+        bytes32("order-2")
+    );
+
+    assertEq(vault.getCurrentGrant().remainingBudget, 75 ether);
+
+    emit log_string("Payment rejected: exceeds 30-token limit");
+
+    // Owner revokes the agent's permissions.
+    emit log_string("STEP 4: Owner revokes agent access");
+
+    vault.revokePermissions();
+
+    // Agent attempts another payment after revocation.
+    vm.expectRevert(
+        AgentSpendingVault.GrantInactive.selector
+    );
+    vm.prank(agent);
+    vault.payMerchant(
+        merchantA,
+        10 ether,
+        bytes32("order-3")
+    );
+
+    emit log_string("Payment rejected: permission revoked");
+
+    // Verify that no additional funds moved.
+    assertEq(token.balanceOf(merchantA), 25 ether);
+    assertEq(vault.getVaultBalance(), 75 ether);
+
+    emit log_named_uint(
+        "Final vault balance",
+        vault.getVaultBalance() / 1 ether
+    );
+
+    emit log_string("DEMO COMPLETE: All restrictions enforced");
+}
+
 }
