@@ -2,7 +2,7 @@
 
 **Owner:** Sahana Jayasimha Holkal (with team review)
 
-This plan covers the evaluation described in the group proposal. The initial Solidity test file includes several cases, but the full evaluation and gas benchmark report remain future work.
+This plan covers the evaluation described in the group proposal. **Status: fully implemented** — see [`RESULTS.md`](RESULTS.md) for counts, pass rates, mutation score and gas.
 
 ## Positive test cases
 
@@ -29,7 +29,7 @@ This plan covers the evaluation described in the group proposal. The initial Sol
 | Owner grants with empty merchant list, zero budget, or invalid expiry | Revert |
 | Old merchant from previous grant is used | Revert unless newly approved |
 
-## Property/invariant tests (planned)
+## Property/invariant tests (implemented in `test/Invariant.t.sol`)
 
 - Sum of successful payments under each grant never exceeds its original budget.
 - Remaining budget never increases during purchases.
@@ -38,7 +38,7 @@ This plan covers the evaluation described in the group proposal. The initial Sol
 - No payment succeeds at or after the grant expiration.
 - A grant cannot transfer tokens to an unapproved merchant.
 
-## Gas benchmarks (planned)
+## Gas benchmarks (results in `RESULTS.md`)
 
 Record `gasUsed` for:
 1. `grantPermissions` with 1 versus 3 merchants.
@@ -48,6 +48,19 @@ Record `gasUsed` for:
 
 Report compiler/version, test environment, number of cases, pass percentage, and min/mean/max gas. **Gas is an Ethereum execution cost, not part of the token spending budget.**
 
-## Not part of baseline
+## Signed-grant tests (implemented in `test/SignedGrant.t.sol`)
 
-Reused signatures and wrong-chain/wrong-vault signature scenarios are **conditional on implementing the optional EIP-712 extension**. They are not claimed as passing tests in the current prototype.
+Reused signature, revoked-then-replayed signature, owner cancellation, expired deadline,
+non-owner signer, tampered merchant list / budget, wrong chain id (`vm.chainId`), signature for a
+different vault, malformed signature, invalid grant parameters under a valid signature.
+
+## Security tests (`test/Security.t.sol`)
+
+Re-entrancy through an ERC-777-style hook token (malicious merchant re-enters `payMerchant` /
+`withdrawUnused`), a token whose `transfer` returns `false` (SafeERC20 must revert atomically), and
+funding without approval.
+
+## Mutation testing
+
+17 single-line bugs were injected into the vault (removed checks, off-by-one expiry, missing
+nonce consumption, missing `nonReentrant`, etc.); all 17 were detected by the suite.

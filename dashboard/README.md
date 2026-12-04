@@ -1,11 +1,3 @@
-# Planned React Dashboard
+# Owner dashboard
 
-**Not yet implemented.** The proposal calls for:
-- Owner wallet connection.
-- Mock-token balance and vault funding.
-- Configuration of agent, merchant allowlist, total budget, per-purchase cap, and expiration.
-- Permission revocation and withdrawal controls.
-- Current policy and payment history.
-
-Intended stack: React + TypeScript + ethers.js, connected to Anvil.
-Use `getCurrentGrant()`, `getVaultBalance()` and contract events for the initial integration.
+Start Anvil, then run `python -m agent.deploy` from the repository root. Deployment creates the local configuration in `dashboard/public/deployment.json`. From this directory, run `npm install` and `npm run dev`, then open the local URL printed by Vite. Run `npm run build` to type-check and produce the production bundle.

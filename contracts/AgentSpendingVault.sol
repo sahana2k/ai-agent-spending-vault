@@ -4,109 +4,309 @@ pragma solidity 0.8.12;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+
+import "./interfaces/IAgentSpendingVault.sol";
 
 /// @title AgentSpendingVault
-/// @notice Draft local-chain vault that applies owner-defined payment rules
-///         before allowing an AI agent to transfer a fixed ERC-20 token.
-/// @dev Baseline has ONE current grant. EIP-712 signatures are intentionally
-///      outside this stage's scope; grants are submitted by the owner directly.
-///      Not audited. Use mock tokens and local Anvil accounts only.
-contract AgentSpendingVault is ReentrancyGuard {
+/// @notice A user-funded vault that lets an AI shopping agent pay ONLY approved
+///         merchants, within a per-payment cap and a cumulative budget, before an
+///         expiry time, and only until the owner revokes it. Every rule is checked
+///         on-chain, so a buggy, prompt-injected or key-compromised agent cannot
+///         move more value than the owner delegated.
+/// @dev Roles (RBAC):
+///        - owner  : fixed at deployment; funds, grants, revokes, withdraws, cancels nonces.
+///        - agent  : set per grant; may only call payMerchant.
+///        - anyone : may submit an owner-SIGNED grant (EIP-712), e.g. the agent's relayer.
+///      One grant is current at a time. Allowlists and request IDs are keyed by
+///      grantId, so a new grant never inherits an old grant's merchants or replay state.
+///      Not audited. Use mock tokens on a local Anvil chain only.
+contract AgentSpendingVault is IAgentSpendingVault, EIP712, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    // The token and vault owner are fixed at deployment.
+    // ------------------------------------------------------------------
+    // Constants
+    // ------------------------------------------------------------------
+
+    /// @notice Upper bound on allowlist size. Grant cost grows linearly with the
+    ///         number of merchants (one SSTORE + one event each), so we bound it to
+    ///         keep grant gas predictable and well under the block gas limit.
+    uint256 public constant MAX_MERCHANTS = 20;
+
+    /// @notice EIP-712 type of an owner-signed delegation. Chain id and this vault's
+    ///         address are bound through the EIP-712 domain separator, the token is
+    ///         bound explicitly, and `nonce` gives replay protection (EIP-712 itself
+    ///         provides none).
+    bytes32 public constant GRANT_TYPEHASH =
+        keccak256(
+            "GrantAuthorization(address agent,address token,address[] merchants,uint256 budget,uint256 perPaymentLimit,uint64 expiresAt,uint256 nonce,uint256 deadline)"
+        );
+
+    // ------------------------------------------------------------------
+    // Immutable configuration
+    // ------------------------------------------------------------------
+
+    /// @notice The single ERC-20 token this vault holds and pays out.
     IERC20 public immutable token;
+    /// @notice The user who controls the vault.
     address public immutable owner;
 
-    /// @notice Details of the currently active/most recent grant.
-    /// @dev budget and remainingBudget are expressed in token base units.
-    struct Grant {
-        address agent;
-        uint256 budget;
-        uint256 remainingBudget;
-        uint256 perPaymentLimit;
-        uint64 expiresAt;
-        bool active;
-        bool revoked;
-    }
+    // ------------------------------------------------------------------
+    // Storage
+    // ------------------------------------------------------------------
 
+    /// @notice Current grant policy. Layout: agent, budget, remainingBudget,
+    ///         perPaymentLimit, then expiresAt+active+revoked packed in one slot.
     Grant public grant;
+    /// @notice Monotonic id of the current grant; 0 means no grant yet.
     uint256 public currentGrantId;
 
-    // Per-grant mappings ensure that an older grant's permissions or request
-    // identifiers do not automatically carry into a new grant.
+    /// @notice grantId => merchant => approved?
     mapping(uint256 => mapping(address => bool)) public approvedMerchant;
+    /// @notice grantId => requestId => already paid?
     mapping(uint256 => mapping(bytes32 => bool)) public usedRequestId;
+    /// @notice grantId => number of successful payments (for dashboards/analytics).
+    mapping(uint256 => uint256) public paymentCount;
+    /// @notice Owner signature nonces that are consumed or cancelled.
+    ///         Unordered (ERC-3009 style) so the owner can pre-sign several grants.
+    mapping(uint256 => bool) public nonceUsed;
 
-    event VaultFunded(address indexed owner, uint256 amount);
-    event PermissionsGranted(
-        uint256 indexed grantId,
-        address indexed agent,
-        uint256 budget,
-        uint256 perPaymentLimit,
-        uint64 expiresAt
-    );
-    event MerchantApproved(uint256 indexed grantId, address indexed merchant);
-    event PaymentExecuted(
-        uint256 indexed grantId,
-        bytes32 indexed requestId,
-        address indexed merchant,
-        uint256 amount
-    );
-    event PermissionsRevoked(uint256 indexed grantId);
-    event TokensWithdrawn(address indexed owner, uint256 amount);
+    /// @dev grantId => merchant list, kept only so the dashboard can display it.
+    mapping(uint256 => address[]) private _grantMerchants;
 
-    error NotOwner();
-    error NotAgent();
-    error InvalidAddress();
-    error InvalidAmount();
-    error InvalidGrant();
-    error GrantInactive();
-    error GrantExpired();
-    error MerchantNotApproved();
-    error PaymentLimitExceeded();
-    error BudgetExceeded();
-    error InsufficientVaultBalance();
-    error DuplicateRequest();
-    error RequestIdRequired();
+    // ------------------------------------------------------------------
+    // Modifiers
+    // ------------------------------------------------------------------
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
         _;
     }
 
-    /// @param tokenAddress Fixed ERC-20 token used by every payment.
-    constructor(address tokenAddress) {
+    // ------------------------------------------------------------------
+    // Constructor
+    // ------------------------------------------------------------------
+
+    /// @param tokenAddress Fixed ERC-20 token used for every deposit and payment.
+    constructor(address tokenAddress) EIP712("AgentSpendingVault", "1") {
         if (tokenAddress == address(0)) revert InvalidAddress();
         owner = msg.sender;
         token = IERC20(tokenAddress);
     }
 
-    /// @notice Deposit mock ERC-20 tokens after owner has approved this vault.
-    /// @dev SafeERC20 reverts if the token transfer fails.
-    function fund(uint256 amount) external onlyOwner nonReentrant {
+    // ------------------------------------------------------------------
+    // Owner: funding and withdrawal
+    // ------------------------------------------------------------------
+
+    /// @notice Deposit tokens. The owner must first `approve` this vault on the token.
+    function fund(uint256 amount) external override onlyOwner nonReentrant {
         if (amount == 0) revert InvalidAmount();
         token.safeTransferFrom(msg.sender, address(this), amount);
         emit VaultFunded(msg.sender, amount);
     }
 
-    /// @notice Set a new agent policy, replacing any previous active policy.
-    /// @dev Allowlisted merchants and replay tracking belong to the new grant ID.
-    ///      The owner can set a budget larger than the current token balance,
-    ///      but a payment also checks the vault balance before transfer.
+    /// @notice Withdraw tokens at any time. This can leave less balance than the
+    ///         grant's remaining budget; payments then fail the balance check.
+    function withdrawUnused(uint256 amount) external override onlyOwner nonReentrant {
+        if (amount == 0) revert InvalidAmount();
+        if (amount > token.balanceOf(address(this))) revert InsufficientVaultBalance();
+        token.safeTransfer(owner, amount);
+        emit TokensWithdrawn(owner, amount);
+    }
+
+    // ------------------------------------------------------------------
+    // Owner: delegation lifecycle
+    // ------------------------------------------------------------------
+
+    /// @notice Owner-submitted grant. Replaces any previous grant.
     /// @param agentAddress Account allowed to request merchant payments.
-    /// @param merchants Addresses allowed to receive payments.
-    /// @param budget Total maximum amount the agent may spend in this grant.
-    /// @param perPaymentLimit Maximum amount for each individual payment.
-    /// @param expiresAt Unix timestamp after which payments must revert.
+    /// @param merchants Addresses allowed to receive payments (1..MAX_MERCHANTS).
+    /// @param budget Total the agent may spend in this grant.
+    /// @param perPaymentLimit Maximum for each individual payment (<= budget).
+    /// @param expiresAt Unix timestamp after which payments revert.
     function grantPermissions(
         address agentAddress,
         address[] calldata merchants,
         uint256 budget,
         uint256 perPaymentLimit,
         uint64 expiresAt
-    ) external onlyOwner {
+    ) external override onlyOwner {
+        _setGrant(agentAddress, merchants, budget, perPaymentLimit, expiresAt);
+    }
+
+    /// @notice Block every later payment under the current grant.
+    /// @dev Cannot undo payments mined earlier. A revoked grant cannot be revived;
+    ///      the owner must issue a new grant (with a new id).
+    function revokePermissions() external override onlyOwner {
+        if (!grant.active || grant.revoked) revert GrantInactive();
+        grant.revoked = true;
+        emit PermissionsRevoked(currentGrantId);
+    }
+
+    /// @notice Cancel a signed-but-unused authorization so it can never be activated.
+    function invalidateNonce(uint256 nonce) external override onlyOwner {
+        if (nonceUsed[nonce]) revert NonceAlreadyUsed();
+        nonceUsed[nonce] = true;
+        emit NonceInvalidated(nonce);
+    }
+
+    // ------------------------------------------------------------------
+    // Signed delegation (EIP-712)
+    // ------------------------------------------------------------------
+
+    /// @notice Activate a grant that the owner signed off-chain. Anyone may submit it
+    ///         (typically the agent operator, who then pays the gas).
+    /// @dev Checks: deadline, unused nonce, valid owner signature over all fields.
+    ///      Effects: nonce consumed BEFORE the grant is written, so the same signature
+    ///      can never be replayed, even after the grant is revoked or replaced.
+    function activateSignedGrant(
+        address agentAddress,
+        address[] calldata merchants,
+        uint256 budget,
+        uint256 perPaymentLimit,
+        uint64 expiresAt,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata signature
+    ) external override {
+        if (block.timestamp > deadline) revert SignatureExpired();
+        if (nonceUsed[nonce]) revert NonceAlreadyUsed();
+
+        bytes32 digest = hashGrantAuthorization(
+            agentAddress, merchants, budget, perPaymentLimit, expiresAt, nonce, deadline
+        );
+        (address signer, ECDSA.RecoverError err) = ECDSA.tryRecover(digest, signature);
+        if (err != ECDSA.RecoverError.NoError || signer != owner) revert InvalidSignature();
+
+        nonceUsed[nonce] = true;
+        _setGrant(agentAddress, merchants, budget, perPaymentLimit, expiresAt);
+        emit SignedGrantActivated(currentGrantId, nonce, msg.sender);
+    }
+
+    /// @notice EIP-712 digest the owner signs (exposed for wallets, tests and the dashboard).
+    function hashGrantAuthorization(
+        address agentAddress,
+        address[] calldata merchants,
+        uint256 budget,
+        uint256 perPaymentLimit,
+        uint64 expiresAt,
+        uint256 nonce,
+        uint256 deadline
+    ) public view returns (bytes32) {
+        // EIP-712 encodes address[] as keccak256 of the 32-byte-padded elements,
+        // which is exactly abi.encodePacked for an address array.
+        bytes32 structHash = keccak256(
+            abi.encode(
+                GRANT_TYPEHASH,
+                agentAddress,
+                address(token),
+                keccak256(abi.encodePacked(merchants)),
+                budget,
+                perPaymentLimit,
+                expiresAt,
+                nonce,
+                deadline
+            )
+        );
+        return _hashTypedDataV4(structHash);
+    }
+
+    /// @notice Domain separator (binds chain id + this vault's address).
+    function domainSeparator() external view returns (bytes32) {
+        return _domainSeparatorV4();
+    }
+
+    // ------------------------------------------------------------------
+    // Agent: restricted payment
+    // ------------------------------------------------------------------
+
+    /// @notice Pay an approved merchant. This is the ONLY function the agent can use.
+    /// @dev Order follows checks-effects-interactions, plus nonReentrant:
+    ///      1) all policy checks; 2) consume request id and reduce budget;
+    ///      3) token transfer; 4) event. A failed transfer reverts everything,
+    ///      so no budget or request id is lost on failure.
+    /// @param merchant Approved recipient.
+    /// @param amount Positive amount not above the per-payment cap or remaining budget.
+    /// @param requestId Non-zero id, unique within the grant (replay protection).
+    function payMerchant(
+        address merchant,
+        uint256 amount,
+        bytes32 requestId
+    ) external override nonReentrant {
+        Grant storage g = grant;
+        uint256 gid = currentGrantId;
+
+        // ---- Checks ----
+        if (msg.sender != g.agent) revert NotAgent();
+        if (!g.active || g.revoked) revert GrantInactive();
+        if (block.timestamp >= g.expiresAt) revert GrantExpired();
+        if (!approvedMerchant[gid][merchant]) revert MerchantNotApproved();
+        if (requestId == bytes32(0)) revert RequestIdRequired();
+        if (usedRequestId[gid][requestId]) revert DuplicateRequest();
+        if (amount == 0) revert InvalidAmount();
+        if (amount > g.perPaymentLimit) revert PaymentLimitExceeded();
+        if (amount > g.remainingBudget) revert BudgetExceeded();
+        if (amount > token.balanceOf(address(this))) revert InsufficientVaultBalance();
+
+        // ---- Effects ----
+        usedRequestId[gid][requestId] = true;
+        g.remainingBudget -= amount;
+        paymentCount[gid] += 1;
+
+        // ---- Interaction ----
+        token.safeTransfer(merchant, amount);
+        emit PaymentExecuted(gid, requestId, merchant, amount);
+    }
+
+    // ------------------------------------------------------------------
+    // Views
+    // ------------------------------------------------------------------
+
+    /// @notice True if the current grant can still be used right now.
+    function isPermissionActive() external view override returns (bool) {
+        return grant.active && !grant.revoked && block.timestamp < grant.expiresAt;
+    }
+
+    /// @notice True if `merchant` is on the current grant's allowlist.
+    function isMerchantApproved(address merchant) external view override returns (bool) {
+        return approvedMerchant[currentGrantId][merchant];
+    }
+
+    /// @notice Full current policy.
+    function getCurrentGrant() external view override returns (Grant memory) {
+        return grant;
+    }
+
+    /// @notice Token balance held by the vault.
+    function getVaultBalance() external view override returns (uint256) {
+        return token.balanceOf(address(this));
+    }
+
+    /// @notice Merchant allowlist of the current grant.
+    function getMerchants() external view override returns (address[] memory) {
+        return _grantMerchants[currentGrantId];
+    }
+
+    /// @notice Amount spent so far under the current grant.
+    function totalSpent() external view override returns (uint256) {
+        return grant.budget - grant.remainingBudget;
+    }
+
+    // ------------------------------------------------------------------
+    // Internal
+    // ------------------------------------------------------------------
+
+    /// @dev Shared validation + write path for owner-submitted and signed grants.
+    function _setGrant(
+        address agentAddress,
+        address[] calldata merchants,
+        uint256 budget,
+        uint256 perPaymentLimit,
+        uint64 expiresAt
+    ) internal {
         if (agentAddress == address(0)) revert InvalidAddress();
+        if (merchants.length > MAX_MERCHANTS) revert TooManyMerchants();
         if (
             merchants.length == 0 ||
             budget == 0 ||
@@ -115,8 +315,9 @@ contract AgentSpendingVault is ReentrancyGuard {
             expiresAt <= block.timestamp
         ) revert InvalidGrant();
 
-        // Incrementing the grant ID separates permissions and request IDs.
-        currentGrantId += 1;
+        // A fresh id isolates allowlist and replay state from older grants.
+        uint256 gid = currentGrantId + 1;
+        currentGrantId = gid;
         grant = Grant({
             agent: agentAddress,
             budget: budget,
@@ -127,86 +328,18 @@ contract AgentSpendingVault is ReentrancyGuard {
             revoked: false
         });
 
+        address[] storage list = _grantMerchants[gid];
         for (uint256 i = 0; i < merchants.length; i++) {
-            if (merchants[i] == address(0)) revert InvalidAddress();
-            approvedMerchant[currentGrantId][merchants[i]] = true;
-            emit MerchantApproved(currentGrantId, merchants[i]);
+            address m = merchants[i];
+            // The vault itself is never a valid payee.
+            if (m == address(0) || m == address(this)) revert InvalidAddress();
+            if (!approvedMerchant[gid][m]) {
+                approvedMerchant[gid][m] = true;
+                list.push(m);
+                emit MerchantApproved(gid, m);
+            }
         }
 
-        emit PermissionsGranted(
-            currentGrantId,
-            agentAddress,
-            budget,
-            perPaymentLimit,
-            expiresAt
-        );
-    }
-
-    /// @notice Move tokens to a merchant only after checking all grant rules.
-    /// @dev Checks-effects-interactions ordering and nonReentrant protection:
-    ///      the request ID and remaining budget are updated before token transfer.
-    ///      If the token transfer fails, the entire transaction reverts.
-    /// @param merchant Approved recipient of the ERC-20 payment.
-    /// @param amount Positive token amount not above the payment cap.
-    /// @param requestId Unique identifier for this request within the grant.
-    function payMerchant(
-        address merchant,
-        uint256 amount,
-        bytes32 requestId
-    ) external nonReentrant {
-        if (msg.sender != grant.agent) revert NotAgent();
-        if (!grant.active || grant.revoked) revert GrantInactive();
-        if (block.timestamp >= grant.expiresAt) revert GrantExpired();
-        if (!approvedMerchant[currentGrantId][merchant]) revert MerchantNotApproved();
-        if (requestId == bytes32(0)) revert RequestIdRequired();
-        if (usedRequestId[currentGrantId][requestId]) revert DuplicateRequest();
-        if (amount == 0) revert InvalidAmount();
-        if (amount > grant.perPaymentLimit) revert PaymentLimitExceeded();
-        if (amount > grant.remainingBudget) revert BudgetExceeded();
-        if (amount > token.balanceOf(address(this))) revert InsufficientVaultBalance();
-
-        usedRequestId[currentGrantId][requestId] = true;
-        grant.remainingBudget -= amount;
-
-        token.safeTransfer(merchant, amount);
-        emit PaymentExecuted(currentGrantId, requestId, merchant, amount);
-    }
-
-    /// @notice Block future payments using the current grant.
-    /// @dev Revocation cannot undo payments already mined on-chain.
-    function revokePermissions() external onlyOwner {
-        if (!grant.active || grant.revoked) revert GrantInactive();
-        grant.revoked = true;
-        emit PermissionsRevoked(currentGrantId);
-    }
-
-    /// @notice Let the owner withdraw token funds at any time.
-    /// @dev A withdrawal may leave less token balance than a grant's remaining
-    ///      budget; subsequent payments then fail the balance check.
-    function withdrawUnused(uint256 amount) external onlyOwner nonReentrant {
-        if (amount == 0) revert InvalidAmount();
-        if (amount > token.balanceOf(address(this))) revert InsufficientVaultBalance();
-        token.safeTransfer(owner, amount);
-        emit TokensWithdrawn(owner, amount);
-    }
-
-    /// @notice Whether the current grant is currently usable.
-    function isPermissionActive() external view returns (bool) {
-        return grant.active && !grant.revoked && block.timestamp < grant.expiresAt;
-    }
-
-    /// @notice Whether an address is allowed under the current grant.
-    function isMerchantApproved(address merchant) external view returns (bool) {
-        return approvedMerchant[currentGrantId][merchant];
-    }
-
-    /// @notice Current policy for dashboard/agent inspection.
-    function getCurrentGrant() external view returns (Grant memory) {
-        return grant;
-    }
-
-    /// @notice Current mock-token balance in the vault.
-    function getVaultBalance() external view returns (uint256) {
-        return token.balanceOf(address(this));
+        emit PermissionsGranted(gid, agentAddress, budget, perPaymentLimit, expiresAt);
     }
 }
