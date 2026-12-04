@@ -1,0 +1,164 @@
+[
+ {
+  "mutant": "M1 caller check removed",
+  "killed": true,
+  "killed_by": [
+   "test_NewGrant_ReplacesAgent",
+   "test_Pay_RevertsBeforeAnyGrant",
+   "test_Pay_RevertsForOwnerWhoIsNotAgent",
+   "test_Pay_RevertsForUnauthorizedCaller",
+   "testFuzz_NonAgentAlwaysReverts (fuzz, runs: 1)"
+  ]
+ },
+ {
+  "mutant": "M2 revocation check removed",
+  "killed": true,
+  "killed_by": [
+   "test_Demo_CompleteShoppingWorkflow",
+   "test_Revoke_BlocksLaterPaymentsAndEmits",
+   "invariant_NoPaymentAfterRevokeOrExpiry (runs: 32, calls: 1920, reverts: 0, successful payments: 91)"
+  ]
+ },
+ {
+  "mutant": "M3 expiry off-by-one (>= to >)",
+  "killed": true,
+  "killed_by": [
+   "test_Pay_RevertsAtExactExpiry",
+   "testFuzz_AnyTimeAtOrAfterExpiryReverts (fuzz, runs: 1)"
+  ]
+ },
+ {
+  "mutant": "M4 merchant allowlist check removed",
+  "killed": true,
+  "killed_by": [
+   "test_Demo_CompleteShoppingWorkflow",
+   "test_NewGrant_DoesNotInheritOldAllowlist",
+   "test_Pay_RevertsForUnapprovedMerchant",
+   "test_Pay_RevertsWhenAgentPaysItself",
+   "testFuzz_UnapprovedMerchantAlwaysReverts (fuzz, runs: 1)",
+   "invariant_OnlyApprovedMerchantsReceiveFunds (runs: 32, calls: 1920, reverts: 0, successful payments: 86)",
+   "invariant_TokenConservation (runs: 32, calls: 1920, reverts: 0, successful payments: 86)"
+  ]
+ },
+ {
+  "mutant": "M5 replay check removed",
+  "killed": true,
+  "killed_by": [
+   "test_Demo_CompleteShoppingWorkflow",
+   "test_Pay_DuplicateIdRevertsEvenForDifferentMerchantOrAmount",
+   "test_Pay_RevertsOnDuplicateRequestId"
+  ]
+ },
+ {
+  "mutant": "M6 per-payment cap removed",
+  "killed": true,
+  "killed_by": [
+   "test_Demo_CompleteShoppingWorkflow",
+   "test_Pay_RevertsOverPerPaymentLimit",
+   "testFuzz_OverLimitAlwaysReverts (fuzz, runs: 1)"
+  ]
+ },
+ {
+  "mutant": "M7 cumulative budget check removed",
+  "killed": true,
+  "killed_by": [
+   "test_Pay_RevertsWhenCumulativeBudgetExceeded"
+  ]
+ },
+ {
+  "mutant": "M8 budget not decremented",
+  "killed": true,
+  "killed_by": [
+   "test_Demo_CompleteShoppingWorkflow",
+   "test_Pay_ExactlyPerPaymentLimitSucceeds",
+   "test_Pay_ExactlyRemainingBudgetSucceeds",
+   "test_Pay_RevertsWhenCumulativeBudgetExceeded",
+   "test_Pay_ValidPaymentMovesTokensAndUpdatesBudget",
+   "test_Revoke_NewGrantRestoresServiceWithFreshBudget",
+   "test_Signed_RelayerActivatesOwnerSignedGrant",
+   "testFuzz_PaymentWithinLimitsSucceeds (fuzz, runs: 1)",
+   "testFuzz_RandomSequenceNeverExceedsBudget (fuzz, runs: 1)",
+   "invariant_BudgetAccounting (runs: 32, calls: 1920, reverts: 0, successful payments: 80)",
+   "invariant_SpentNeverExceedsBudget (runs: 32, calls: 1920, reverts: 0, successful payments: 80)"
+  ]
+ },
+ {
+  "mutant": "M9 nonReentrant removed from payMerchant",
+  "killed": true,
+  "killed_by": [
+   "test_Reentrancy_PayMerchantCannotBeReentered"
+  ]
+ },
+ {
+  "mutant": "M10 onlyOwner removed from withdraw",
+  "killed": true,
+  "killed_by": [
+   "test_Withdraw_RevertsForAgentAndStranger",
+   "test_Reentrancy_WithdrawFromHookBlockedByAccessControl"
+  ]
+ },
+ {
+  "mutant": "M11 signed-grant nonce not consumed",
+  "killed": true,
+  "killed_by": [
+   "test_Signed_RelayerActivatesOwnerSignedGrant",
+   "test_Signed_ReusedSignatureReverts",
+   "test_Signed_RevokedSignedGrantCannotBeReactivated"
+  ]
+ },
+ {
+  "mutant": "M12 signer not checked",
+  "killed": true,
+  "killed_by": [
+   "test_Signed_NonOwnerSignatureReverts",
+   "test_Signed_TamperedBudgetReverts",
+   "test_Signed_TamperedMerchantListReverts",
+   "test_Signed_WrongChainSignatureReverts",
+   "test_Signed_WrongVaultSignatureReverts"
+  ]
+ },
+ {
+  "mutant": "M13 grant id not incremented (state leaks across grants)",
+  "killed": true,
+  "killed_by": [
+   "test_Grant_DeduplicatesMerchants",
+   "test_Grant_StoresPolicyAndEmits",
+   "test_NewGrant_DoesNotInheritOldAllowlist",
+   "test_NewGrant_ResetsReplayScope",
+   "test_Revoke_NewGrantRestoresServiceWithFreshBudget",
+   "test_Signed_RelayerActivatesOwnerSignedGrant"
+  ]
+ },
+ {
+  "mutant": "M14 zero request id allowed",
+  "killed": true,
+  "killed_by": [
+   "test_Pay_RevertsOnZeroRequestId"
+  ]
+ },
+ {
+  "mutant": "M15 revoke does not set flag",
+  "killed": true,
+  "killed_by": [
+   "test_Demo_CompleteShoppingWorkflow",
+   "test_Revoke_BlocksLaterPaymentsAndEmits",
+   "test_Revoke_RevertsTwiceAndForNonOwner",
+   "test_Signed_RevokedSignedGrantCannotBeReactivated",
+   "invariant_NoPaymentAfterRevokeOrExpiry (runs: 32, calls: 1920, reverts: 0, successful payments: 94)"
+  ]
+ },
+ {
+  "mutant": "M16 signature deadline ignored",
+  "killed": true,
+  "killed_by": [
+   "test_Signed_ExpiredDeadlineReverts"
+  ]
+ },
+ {
+  "mutant": "M17 vault-balance check removed from payMerchant",
+  "killed": true,
+  "killed_by": [
+   "test_Pay_RevertsWithInsufficientBalanceWithoutConsumingId"
+  ]
+ }
+]

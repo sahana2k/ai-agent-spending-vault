@@ -1,0 +1,458 @@
+[
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Constructor_RevertsOnZeroToken",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Constructor_SetsOwnerAndToken",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Demo_CompleteShoppingWorkflow",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Fund_IncreasesBalanceAndEmits",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Fund_RevertsForNonOwner",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Fund_RevertsOnZero",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_DeduplicatesMerchants",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_RevertsForNonOwner",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_RevertsOnEmptyMerchantList",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_RevertsOnPastOrCurrentExpiry",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_RevertsOnTooManyMerchants",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_RevertsOnZeroAgent",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_RevertsOnZeroBudgetOrLimit",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_RevertsOnZeroOrSelfMerchant",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_RevertsWhenLimitAboveBudget",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Grant_StoresPolicyAndEmits",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_NewGrant_DoesNotInheritOldAllowlist",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_NewGrant_ReplacesAgent",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_NewGrant_ResetsReplayScope",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_DuplicateIdRevertsEvenForDifferentMerchantOrAmount",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_ExactlyPerPaymentLimitSucceeds",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_ExactlyRemainingBudgetSucceeds",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_LastSecondBeforeExpirySucceeds",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsAfterExpiry",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsAtExactExpiry",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsBeforeAnyGrant",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsForOwnerWhoIsNotAgent",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsForUnapprovedMerchant",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsForUnauthorizedCaller",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsOnDuplicateRequestId",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsOnZeroAmount",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsOnZeroRequestId",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsOverPerPaymentLimit",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsWhenAgentPaysItself",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsWhenCumulativeBudgetExceeded",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_RevertsWithInsufficientBalanceWithoutConsumingId",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Pay_ValidPaymentMovesTokensAndUpdatesBudget",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Revoke_BlocksLaterPaymentsAndEmits",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Revoke_DoesNotUndoEarlierPayments",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Revoke_NewGrantRestoresServiceWithFreshBudget",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Revoke_RevertsTwiceAndForNonOwner",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Views_ReportCurrentState",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Withdraw_ReturnsTokensToOwner",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Withdraw_RevertsForAgentAndStranger",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "AgentSpendingVaultTest",
+  "test": "test_Withdraw_RevertsOnZeroOrTooMuch",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Digest_MatchesIndependentEip712Encoding",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_CancelUsedNonceReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_ExpiredDeadlineReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_InvalidGrantParamsStillRejected",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_MalformedSignatureReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_NonOwnerSignatureReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_OnlyOwnerCanCancelNonce",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_OwnerCanCancelUnusedAuthorization",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_RelayerActivatesOwnerSignedGrant",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_ReusedSignatureReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_RevokedSignedGrantCannotBeReactivated",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_TamperedBudgetReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_TamperedMerchantListReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_WrongChainSignatureReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SignedGrantTest",
+  "test": "test_Signed_WrongVaultSignatureReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SecurityTest",
+  "test": "test_FalseReturningTransfer_RevertsAtomically",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SecurityTest",
+  "test": "test_FundWithoutApprovalReverts",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SecurityTest",
+  "test": "test_Reentrancy_HonestHookMerchantStillPaid",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SecurityTest",
+  "test": "test_Reentrancy_PayMerchantCannotBeReentered",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "SecurityTest",
+  "test": "test_Reentrancy_WithdrawFromHookBlockedByAccessControl",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "FuzzTest",
+  "test": "testFuzz_AnyTimeAtOrAfterExpiryReverts (fuzz, runs: 256)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "FuzzTest",
+  "test": "testFuzz_NonAgentAlwaysReverts (fuzz, runs: 256)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "FuzzTest",
+  "test": "testFuzz_OverLimitAlwaysReverts (fuzz, runs: 256)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "FuzzTest",
+  "test": "testFuzz_PaymentWithinLimitsSucceeds (fuzz, runs: 256)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "FuzzTest",
+  "test": "testFuzz_RandomSequenceNeverExceedsBudget (fuzz, runs: 256)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "FuzzTest",
+  "test": "testFuzz_UnapprovedMerchantAlwaysReverts (fuzz, runs: 256)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "InvariantTest",
+  "test": "invariant_BudgetAccounting (runs: 256, calls: 25600, reverts: 0, successful payments: 564)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "InvariantTest",
+  "test": "invariant_NoPaymentAfterRevokeOrExpiry (runs: 256, calls: 25600, reverts: 0, successful payments: 564)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "InvariantTest",
+  "test": "invariant_OnlyApprovedMerchantsReceiveFunds (runs: 256, calls: 25600, reverts: 0, successful payments: 564)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "InvariantTest",
+  "test": "invariant_SpentNeverExceedsBudget (runs: 256, calls: 25600, reverts: 0, successful payments: 564)",
+  "pass": true,
+  "reason": ""
+ },
+ {
+  "suite": "InvariantTest",
+  "test": "invariant_TokenConservation (runs: 256, calls: 25600, reverts: 0, successful payments: 564)",
+  "pass": true,
+  "reason": ""
+ }
+]

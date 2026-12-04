@@ -1,0 +1,10 @@
+out/
+cache/
+broadcast/
+node_modules/
+dashboard/dist/
+__pycache__/
+.pytest_cache/
+.venv/
+.env
+deployment.json

@@ -1,4 +1,4 @@
-# Draft Smart Contract Design and Interfaces
+# Smart Contract Design and Interfaces (final)
 
 ## Design goal
 
@@ -35,6 +35,12 @@ function isPermissionActive() external view returns (bool);
 function isMerchantApproved(address merchant) external view returns (bool);
 function getCurrentGrant() external view returns (Grant memory);
 function getVaultBalance() external view returns (uint256);
+function getMerchants() external view returns (address[] memory);
+function totalSpent() external view returns (uint256);
+function activateSignedGrant(address agent, address[] calldata merchants, uint256 budget,
+    uint256 perPaymentLimit, uint64 expiresAt, uint256 nonce, uint256 deadline, bytes calldata signature) external;
+function invalidateNonce(uint256 nonce) external;
+function hashGrantAuthorization(...) external view returns (bytes32);
 ```
 
 ### Responsibility of each major component
@@ -53,14 +59,43 @@ function getVaultBalance() external view returns (uint256);
 2. **Grant-scoped identifiers:** Allowlist and request replay checks are keyed by `currentGrantId`. Reusing an old request ID in a *new* grant is allowed by design. IDs are unique **within a grant** only.
 3. **Token budget vs gas:** The contract caps token amounts, not transaction gas.
 4. **No arbitrary calls:** The authorized agent has no general-purpose execution function.
-5. **Token scope:** One standard mock ERC-20 token, with 18 decimals, for local evaluation; exotic tokens are out of scope.
-6. **Security safeguards:** Solidity checked arithmetic, checks-effects-interactions, `nonReentrant`, and `SafeERC20`.
-7. **Recipient honesty:** An approved merchant may still charge unfair prices; the vault does not validate off-chain purchase details.
-8. **On-chain transaction ordering:** A payment mined before revocation is not undone; a payment mined after revocation must revert.
+5. **Bounded allowlist:** at most `MAX_MERCHANTS = 20` merchants per grant; duplicates are ignored; the zero address and the vault itself are rejected.
+6. **Token scope:** One standard mock ERC-20 token, with 18 decimals, for local evaluation; exotic tokens are out of scope.
+7. **Security safeguards:** Solidity checked arithmetic, checks-effects-interactions, `nonReentrant`, and `SafeERC20`.
+8. **Recipient honesty:** An approved merchant may still charge unfair prices; the vault does not validate off-chain purchase details.
+9. **On-chain transaction ordering:** A payment mined before revocation is not undone; a payment mined after revocation must revert.
 
-## Optional extension: signed delegation (NOT in baseline)
+## Signed delegation (EIP-712) — implemented
 
-After the core grant/payment flow is tested, a future phase could implement EIP-712 typed owner signatures. The signature must commit to the agent, fixed token, merchant-list hash, budget, per-payment limit, deadline, owner nonce, chain ID and vault address; activation should consume the nonce. EIP-712 itself does not provide replay prevention. This signed grant implementation is **not part of the current draft**.
+`activateSignedGrant(...)` lets anyone (normally the agent operator) submit a grant the owner
+signed off-chain. The typed struct is
+
+```
+GrantAuthorization(address agent,address token,address[] merchants,uint256 budget,
+                   uint256 perPaymentLimit,uint64 expiresAt,uint256 nonce,uint256 deadline)
+```
+
+* **Domain** `("AgentSpendingVault","1",chainId,vault)` binds the signature to one chain and one vault
+  (OpenZeppelin `EIP712` recomputes the separator if the chain id changes, e.g. after a fork).
+* **Token** is bound explicitly; **merchants** are hashed as EIP-712 `address[]`.
+* **Nonces** are unordered (ERC-3009 style) and are consumed *before* the grant is written, so a
+  signature works exactly once, including after the grant is revoked or replaced.
+* **Cancellation:** `invalidateNonce(n)` burns an unused nonce. **Deadline** bounds the time a
+  signature can be submitted; `expiresAt` bounds the grant itself.
+* `ECDSA.tryRecover` rejects malformed and high-s signatures; any mismatch -> `InvalidSignature`.
+* A valid signature still goes through the same `_setGrant` validation as an owner grant.
+
+## Storage layout
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `grant` | struct (5 slots; `expiresAt`,`active`,`revoked` packed) | current policy |
+| `currentGrantId` | uint256 | namespace for per-grant maps |
+| `approvedMerchant[gid][addr]` | nested mapping | O(1) allowlist check |
+| `usedRequestId[gid][id]` | nested mapping | replay protection |
+| `paymentCount[gid]` | mapping | analytics / dashboard |
+| `nonceUsed[n]` | mapping | signed-grant replay protection |
+| `_grantMerchants[gid]` | address[] | dashboard display only |
 
 ## Security and testing considerations
 

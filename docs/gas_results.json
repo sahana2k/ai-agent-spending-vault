@@ -1,0 +1,158 @@
+[
+ {
+  "operation": "Deploy MockToken",
+  "gasUsed": 616345,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "Deploy AgentSpendingVault",
+  "gasUsed": 2004706,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "Baseline: ERC-20 transfer (new recipient)",
+  "gasUsed": 51250,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "Baseline: ERC-20 transfer (existing recipient)",
+  "gasUsed": 34150,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "ERC-20 approve (owner -> vault)",
+  "gasUsed": 46568,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "fund(100 SHOP) - first deposit",
+  "gasUsed": 61903,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "fund(50 SHOP) - top-up",
+  "gasUsed": 44803,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "grantPermissions - 3 merchants (first grant)",
+  "gasUsed": 322746,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "payMerchant - first payment to a merchant",
+  "gasUsed": 122825,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "payMerchant - repeat merchant",
+  "gasUsed": 88613,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "payMerchant - second merchant",
+  "gasUsed": 105725,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "Rejected: unapproved merchant",
+  "gasUsed": 36095,
+  "status": 0,
+  "note": "reverts"
+ },
+ {
+  "operation": "Rejected: over per-payment cap",
+  "gasUsed": 40741,
+  "status": 0,
+  "note": "reverts"
+ },
+ {
+  "operation": "Rejected: duplicate request id",
+  "gasUsed": 38604,
+  "status": 0,
+  "note": "reverts"
+ },
+ {
+  "operation": "Rejected: non-agent caller",
+  "gasUsed": 31571,
+  "status": 0,
+  "note": "reverts"
+ },
+ {
+  "operation": "revokePermissions",
+  "gasUsed": 29911,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "Rejected: payment after revoke",
+  "gasUsed": 33874,
+  "status": 0,
+  "note": "reverts"
+ },
+ {
+  "operation": "withdrawUnused (partial)",
+  "gasUsed": 43197,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "grantPermissions - 1 merchant (replacing grant)",
+  "gasUsed": 117134,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "grantPermissions - 3 merchants (replacing grant)",
+  "gasUsed": 206146,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "grantPermissions - 10 merchants (replacing grant)",
+  "gasUsed": 535764,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "grantPermissions - 20 merchants (replacing grant)",
+  "gasUsed": 1006664,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "invalidateNonce",
+  "gasUsed": 45059,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "activateSignedGrant - 3 merchants (relayer pays gas)",
+  "gasUsed": 246381,
+  "status": 1,
+  "note": ""
+ },
+ {
+  "operation": "Rejected: replayed signed grant",
+  "gasUsed": 31440,
+  "status": 0,
+  "note": "reverts"
+ },
+ {
+  "operation": "payMerchant - last 20 SHOP (budget 60, cap 20)",
+  "gasUsed": 122789,
+  "status": 1,
+  "note": ""
+ }
+]
